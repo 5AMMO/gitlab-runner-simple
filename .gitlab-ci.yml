@@ -1,0 +1,45 @@
+# Pipelines run only when triggered (Aria Orchestrator) or started by hand ("Run pipeline"),
+# and only on a protected branch, because the secrets are protected CI/CD variables.
+workflow:
+  rules:
+    - if: '($CI_PIPELINE_SOURCE == "trigger" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_REF_PROTECTED == "true"'
+
+variables:
+  # Defaults for "Run pipeline" in the UI. Aria Orchestrator overrides them through the trigger API.
+  ACTION:
+    value: "create"
+    options: ["create", "destroy"]
+    description: "create = build and register a runner, destroy = remove it"
+  RUNNER_NAME:
+    value: ""
+    description: "Unique runner name: lower-case letters, digits, hyphens (max 40)"
+  RUNNER_PROJECT_ID:
+    value: ""
+    description: "create only: numeric id of the GitLab project to register the runner to"
+  RUNNER_TAGS:
+    value: ""
+    description: "create only: comma-separated tags, for example docker,build"
+  RUNNER_DESCRIPTION:
+    value: ""
+    description: "create only: optional description"
+
+.runner-job:
+  # Tag of your PERMANENT runner (placeholder: change it if yours differs).
+  tags: [tf-lifecycle]
+  # One pipeline at a time per runner name, so a create and a destroy can never overlap.
+  resource_group: runner-$RUNNER_NAME
+  timeout: 20m
+
+create-runner:
+  extends: .runner-job
+  rules:
+    - if: '$ACTION == "create"'
+  script:
+    - bash scripts/run.sh create
+
+destroy-runner:
+  extends: .runner-job
+  rules:
+    - if: '$ACTION == "destroy"'
+  script:
+    - bash scripts/run.sh destroy
